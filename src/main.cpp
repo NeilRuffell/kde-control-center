@@ -345,7 +345,7 @@ public:
         m_navigation->setIconSize(QSize(22, 22));
         m_navigation->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         sidebarLayout->addWidget(m_navigation, 1);
-        sidebar->setFixedWidth(qMax(170, fontMetrics().horizontalAdvance(tr("Appearance & Style")) + 70));
+        sidebar->setMinimumWidth(170);
         layout->addWidget(sidebar);
 
         m_scroll = new QScrollArea(this);
@@ -372,6 +372,8 @@ public:
             });
             addSection(category, modules, headingFont);
         }
+
+        sidebar->setFixedWidth(qBound(170, m_navigation->sizeHintForColumn(0) + 24, 260));
 
         m_empty = new QLabel(m_sections.isEmpty() ? tr("No settings modules were found.") : tr("No matching settings."), m_content);
         m_empty->setAlignment(Qt::AlignCenter);
@@ -461,12 +463,14 @@ private:
         const QStringList terms = m_filter->text().simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
         const int available = qMax(1, m_scroll->viewport()->width() - m_sectionsLayout->contentsMargins().left() - m_sectionsLayout->contentsMargins().right());
         int visibleSections = 0;
-        for (auto &section : m_sections) {
-            int cellWidth = 190;
-            for (QToolButton *button : std::as_const(section.buttons)) {
+        int cellWidth = 190;
+        for (const auto &section : std::as_const(m_sections)) {
+            for (QToolButton *button : section.buttons) {
                 cellWidth = qMax(cellWidth, button->sizeHint().width());
             }
-            const int columns = qMax(1, (available + 8) / (cellWidth + 8));
+        }
+        const int columns = qMax(1, (available + 8) / (cellWidth + 8));
+        for (auto &section : m_sections) {
             while (QLayoutItem *item = section.grid->takeAt(0)) {
                 delete item;
             }
