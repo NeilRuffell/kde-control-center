@@ -23,6 +23,10 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMessageBox>
+#include <QMenu>
+#include <QSettings>
+#include <QStyle>
+#include <QAction>
 #include <QMultiHash>
 #include <QProcess>
 #include <QScrollArea>
@@ -357,9 +361,32 @@ public:
         navigationPalette.setColor(QPalette::Base, navigationPalette.color(QPalette::Window));
         m_navigation->setPalette(navigationPalette);
         m_navigation->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        sidebarLayout->addWidget(m_navigation, 1);
+        sidebarLayout->addWidget(m_navigation);
+        m_navigation->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+        auto *tasksLabel = new QLabel(tr("Common Tasks"), sidebar);
+        tasksLabel->setFont(sidebarHeadingFont);
+        tasksLabel->setForegroundRole(QPalette::Link);
+        sidebarLayout->addWidget(tasksLabel);
+        m_tasks = new QListWidget(sidebar);
+        m_tasks->setFrameShape(QFrame::NoFrame);
+        m_tasks->setSelectionMode(QAbstractItemView::NoSelection);
+        m_tasks->setPalette(navigationPalette);
+        m_tasks->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        m_tasks->setWordWrap(true);
+        m_tasks->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+        sidebarLayout->addWidget(m_tasks);
+        m_tasksHint = new QLabel(tr("Right-click a setting to add it here."), sidebar);
+        m_tasksHint->setWordWrap(true);
+        sidebarLayout->addWidget(m_tasksHint);
+        sidebarLayout->addStretch();
         sidebar->setMinimumWidth(170);
-        layout->addWidget(sidebar);
+        auto *sidebarScroll = new QScrollArea(this);
+        sidebarScroll->setFrameShape(QFrame::NoFrame);
+        sidebarScroll->setWidgetResizable(true);
+        sidebarScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        sidebarScroll->setWidget(sidebar);
+        sidebarScroll->viewport()->setAutoFillBackground(false);
+        layout->addWidget(sidebarScroll);
 
         m_scroll = new QScrollArea(this);
         m_scroll->setWidgetResizable(true);
@@ -390,7 +417,21 @@ public:
         for (const auto &section : std::as_const(m_sections)) {
             navigationWidth = qMax(navigationWidth, m_navigation->fontMetrics().horizontalAdvance(section.name) + 24);
         }
-        sidebar->setFixedWidth(navigationWidth);
+        sidebar->setMinimumWidth(navigationWidth);
+        sidebarScroll->setFixedWidth(navigationWidth + style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, sidebarScroll));
+        m_pinned = QSettings().value(QStringLiteral("commonTasks")).toStringList();
+        connect(m_tasks, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) { launchModule(item->data(Qt::UserRole).toString()); });
+        connect(m_tasks, &QListWidget::itemActivated, this, [this](QListWidgetItem *item) { launchModule(item->data(Qt::UserRole).toString()); });
+        m_tasks->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(m_tasks, &QWidget::customContextMenuRequested, this, [this](const QPoint &pos) {
+            auto *item = m_tasks->itemAt(pos);
+            if (!item) return;
+            const QString id = item->data(Qt::UserRole).toString();
+            QMenu menu(this);
+            QAction *remove = menu.addAction(tr("Remove from Common Tasks"));
+            if (menu.exec(m_tasks->viewport()->mapToGlobal(pos)) == remove) togglePinned(id);
+        });
+        refreshTasks();
 
         m_empty = new QLabel(m_sections.isEmpty() ? tr("No settings modules were found.") : tr("No matching settings."), m_content);
         m_empty->setAlignment(Qt::AlignCenter);
@@ -468,14 +509,50 @@ private:
             button->setFocusPolicy(Qt::StrongFocus);
             button->setToolTip(description.isEmpty() ? name : name + QStringLiteral("\n") + description);
             button->setProperty("searchText", name + QLatin1Char(' ') + description + QLatin1Char(' ') + keywords.join(QLatin1Char(' ')) + QLatin1Char(' ') + section.name);
-            connect(button, &QToolButton::clicked, this, [this, id] {
-                if (!QProcess::startDetached(QStringLiteral("kcmshell6"), QStringList{id})) {
-                    QMessageBox::warning(this, tr("Control Center"), tr("Could not start the KDE settings module."));
-                }
+            m_moduleNames.insert(id, name);
+            connect(button, &QToolButton::clicked, this, [this, id] { launchModule(id); });
+            button->setContextMenuPolicy(Qt::CustomContextMenu);
+            connect(button, &QWidget::customContextMenuRequested, this, [this, button, id](const QPoint &pos) {
+                QMenu menu(this);
+                QAction *pin = menu.addAction(m_pinned.contains(id) ? tr("Remove from Common Tasks") : tr("Add to Common Tasks"));
+                if (menu.exec(button->mapToGlobal(pos)) == pin) togglePinned(id);
             });
             section.buttons.append(button);
         }
         m_sections.append(section);
+    }
+
+    void launchModule(const QString &id)
+    {
+        if (!m_moduleNames.contains(id)) return;
+        if (!QProcess::startDetached(QStringLiteral("kcmshell6"), QStringList{id})) {
+            QMessageBox::warning(this, tr("Control Center"), tr("Could not start the KDE settings module."));
+        }
+    }
+
+    void togglePinned(const QString &id)
+    {
+        if (m_pinned.contains(id)) {
+            m_pinned.removeAll(id);
+        } else if (m_moduleNames.contains(id)) {
+            m_pinned.append(id);
+        }
+        QSettings().setValue(QStringLiteral("commonTasks"), m_pinned);
+        refreshTasks();
+    }
+
+    void refreshTasks()
+    {
+        m_tasks->clear();
+        for (const QString &id : std::as_const(m_pinned)) {
+            if (!m_moduleNames.contains(id)) continue;
+            auto *item = new QListWidgetItem(m_moduleNames.value(id), m_tasks);
+            item->setData(Qt::UserRole, id);
+        }
+        const int rowHeight = m_tasks->fontMetrics().height() + 12;
+        m_tasks->setFixedHeight(qMin(5, m_tasks->count()) * rowHeight + (m_tasks->count() ? 4 : 0));
+        m_tasks->setVisible(m_tasks->count() > 0);
+        m_tasksHint->setVisible(m_tasks->count() == 0);
     }
 
     void updateSections()
@@ -518,11 +595,16 @@ private:
             section.navigation->setHidden(index == 0);
             visibleSections += index > 0;
         }
+        m_navigation->setFixedHeight(qMin(visibleSections, 12) * (m_navigation->fontMetrics().height() + 8) + 2);
         m_empty->setVisible(visibleSections == 0);
     }
 
     QLineEdit *m_filter = nullptr;
     QListWidget *m_navigation = nullptr;
+    QListWidget *m_tasks = nullptr;
+    QLabel *m_tasksHint = nullptr;
+    QStringList m_pinned;
+    QHash<QString, QString> m_moduleNames;
     QScrollArea *m_scroll = nullptr;
     QWidget *m_content = nullptr;
     QVBoxLayout *m_sectionsLayout = nullptr;
@@ -535,6 +617,7 @@ private:
 int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
+    app.setOrganizationName(QStringLiteral("kde-control-center"));
     app.setApplicationName(QStringLiteral("kde-control-center"));
     app.setApplicationDisplayName(QObject::tr("Control Center"));
     app.setDesktopFileName(QStringLiteral("org.local.kdecontrolcenter"));
