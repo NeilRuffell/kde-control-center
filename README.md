@@ -8,6 +8,7 @@ A native Qt Widgets control center for KDE Plasma 6, inspired by Linux Mint MATE
 - Preserve KDE authorization, platform and form-factor filters.
 - Show dynamically discovered top-level categories, with their descendant modules flattened into alphabetical icon groups.
 - Filter by module names, descriptions, available metadata keywords and group names.
+- Right-click a module to add or remove it from Common Tasks. Shortcuts are stored in per-user settings; unavailable modules are not displayed.
 - Launch the selected module independently using `kcmshell6` and its discovered plugin ID.
 - Use the current Qt Widgets style, palette, fonts and icon theme. No MATE runtime dependencies or module-specific mappings.
 
