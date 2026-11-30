@@ -328,9 +328,13 @@ public:
         auto *sidebar = new QWidget(this);
         auto *sidebarLayout = new QVBoxLayout(sidebar);
         sidebarLayout->setContentsMargins(0, 0, 0, 0);
-        auto *filterLabel = new QLabel(tr("&Filter:"), sidebar);
+        auto *filterLabel = new QLabel(tr("&Filter"), sidebar);
+        QFont sidebarHeadingFont = filterLabel->font();
+        sidebarHeadingFont.setBold(true);
+        filterLabel->setFont(sidebarHeadingFont);
         m_filter = new QLineEdit(sidebar);
         m_filter->setClearButtonEnabled(true);
+        m_filter->addAction(QIcon::fromTheme(QStringLiteral("edit-find")), QLineEdit::LeadingPosition);
         filterLabel->setBuddy(m_filter);
         sidebarLayout->addWidget(filterLabel);
         sidebarLayout->addWidget(m_filter);
@@ -342,7 +346,10 @@ public:
         sidebarLayout->addWidget(groupsLabel);
         m_navigation = new QListWidget(sidebar);
         m_navigation->setFrameShape(QFrame::NoFrame);
-        m_navigation->setIconSize(QSize(22, 22));
+        m_navigation->setSelectionMode(QAbstractItemView::NoSelection);
+        QPalette navigationPalette = m_navigation->palette();
+        navigationPalette.setColor(QPalette::Base, navigationPalette.color(QPalette::Window));
+        m_navigation->setPalette(navigationPalette);
         m_navigation->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         sidebarLayout->addWidget(m_navigation, 1);
         sidebar->setMinimumWidth(170);
@@ -355,7 +362,7 @@ public:
         m_content->setBackgroundRole(QPalette::Base);
         m_content->setAutoFillBackground(true);
         m_sectionsLayout = new QVBoxLayout(m_content);
-        m_sectionsLayout->setSpacing(14);
+        m_sectionsLayout->setSpacing(10);
         m_scroll->setWidget(m_content);
         layout->addWidget(m_scroll, 1);
 
@@ -373,14 +380,18 @@ public:
             addSection(category, modules, headingFont);
         }
 
-        sidebar->setFixedWidth(qBound(170, m_navigation->sizeHintForColumn(0) + 24, 260));
+        int navigationWidth = 170;
+        for (const auto &section : std::as_const(m_sections)) {
+            navigationWidth = qMax(navigationWidth, m_navigation->fontMetrics().horizontalAdvance(section.name) + 24);
+        }
+        sidebar->setFixedWidth(navigationWidth);
 
         m_empty = new QLabel(m_sections.isEmpty() ? tr("No settings modules were found.") : tr("No matching settings."), m_content);
         m_empty->setAlignment(Qt::AlignCenter);
         m_sectionsLayout->addWidget(m_empty);
         m_sectionsLayout->addStretch();
         connect(m_filter, &QLineEdit::textChanged, this, [this] { updateSections(); });
-        connect(m_navigation, &QListWidget::currentItemChanged, this, [this](QListWidgetItem *item) {
+        const auto navigate = [this](QListWidgetItem *item) {
             for (const auto &section : std::as_const(m_sections)) {
                 if (section.navigation == item && !section.widget->isHidden()) {
                     m_scroll->ensureWidgetVisible(section.widget, 0, 0);
@@ -388,7 +399,9 @@ public:
                     break;
                 }
             }
-        });
+        };
+        connect(m_navigation, &QListWidget::itemClicked, this, navigate);
+        connect(m_navigation, &QListWidget::itemActivated, this, navigate);
         m_scroll->viewport()->installEventFilter(this);
         updateSections();
     }
@@ -412,17 +425,15 @@ private:
         Section section;
         section.name = category.value(QStringLiteral("name")).toString();
         section.icon = category.value(QStringLiteral("icon")).toString();
-        section.navigation = new QListWidgetItem(QIcon::fromTheme(section.icon), section.name, m_navigation);
+        section.navigation = new QListWidgetItem(section.name, m_navigation);
+        section.navigation->setSizeHint(QSize(0, m_navigation->fontMetrics().height() + 8));
         section.widget = new QWidget(m_content);
         auto *sectionLayout = new QVBoxLayout(section.widget);
         sectionLayout->setContentsMargins(0, 0, 0, 0);
         auto *heading = new QLabel(section.name, section.widget);
         heading->setFont(headingFont);
         sectionLayout->addWidget(heading);
-        auto *line = new QFrame(section.widget);
-        line->setFrameShape(QFrame::HLine);
-        line->setFrameShadow(QFrame::Sunken);
-        sectionLayout->addWidget(line);
+        sectionLayout->setSpacing(4);
         section.grid = new QGridLayout;
         section.grid->setContentsMargins(0, 0, 0, 0);
         section.grid->setHorizontalSpacing(8);
@@ -441,10 +452,10 @@ private:
             displayName.replace(QLatin1Char('&'), QStringLiteral("&&"));
             button->setText(displayName);
             button->setIcon(QIcon::fromTheme(module.value(QStringLiteral("icon")).toString()));
-            button->setIconSize(QSize(32, 32));
+            button->setIconSize(QSize(24, 24));
             button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
             button->setAutoRaise(true);
-            button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+            button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
             button->setFocusPolicy(Qt::StrongFocus);
             button->setToolTip(description.isEmpty() ? name : name + QStringLiteral("\n") + description);
             button->setProperty("searchText", name + QLatin1Char(' ') + description + QLatin1Char(' ') + keywords.join(QLatin1Char(' ')) + QLatin1Char(' ') + section.name);
@@ -476,9 +487,11 @@ private:
             }
             for (int column = 0; column < section.grid->columnCount(); ++column) {
                 section.grid->setColumnStretch(column, 0);
+                section.grid->setColumnMinimumWidth(column, 0);
             }
             for (int column = 0; column < columns; ++column) {
                 section.grid->setColumnStretch(column, 1);
+                section.grid->setColumnMinimumWidth(column, columns > 1 ? cellWidth : 0);
             }
             int index = 0;
             for (QToolButton *button : std::as_const(section.buttons)) {
@@ -488,7 +501,7 @@ private:
                 });
                 button->setVisible(matches);
                 if (matches) {
-                    section.grid->addWidget(button, index / columns, index % columns);
+                    section.grid->addWidget(button, index / columns, index % columns, Qt::AlignLeft | Qt::AlignVCenter);
                     ++index;
                 }
             }
