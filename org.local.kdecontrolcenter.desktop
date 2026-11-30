@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Control Center
+Comment=Configure your KDE Plasma desktop
+Exec=kde-control-center
+Icon=preferences-system
+Terminal=false
+Categories=Settings;DesktopSettings;Qt;KDE;
+StartupNotify=true
