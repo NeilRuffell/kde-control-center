@@ -20,7 +20,7 @@ Requires a C++20 compiler, CMake, Ninja, ECM, Qt 6 Widgets, KF6 Config and KF6 C
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build build
-./build/kde-control-center
+./build/bin/kde-control-center
 ```
 
 After testing, install the executable and desktop launcher:
