@@ -332,6 +332,7 @@ public:
         QFont sidebarHeadingFont = filterLabel->font();
         sidebarHeadingFont.setBold(true);
         filterLabel->setFont(sidebarHeadingFont);
+        filterLabel->setForegroundRole(QPalette::Link);
         m_filter = new QLineEdit(sidebar);
         m_filter->setClearButtonEnabled(true);
         m_filter->addAction(QIcon::fromTheme(QStringLiteral("edit-find")), QLineEdit::LeadingPosition);
@@ -340,9 +341,14 @@ public:
         sidebarLayout->addWidget(m_filter);
 
         auto *groupsLabel = new QLabel(tr("Groups"), sidebar);
-        QFont headingFont = groupsLabel->font();
-        headingFont.setBold(true);
-        groupsLabel->setFont(headingFont);
+        groupsLabel->setFont(sidebarHeadingFont);
+        groupsLabel->setForegroundRole(QPalette::Link);
+        QFont headingFont = sidebarHeadingFont;
+        if (headingFont.pointSizeF() > 0) {
+            headingFont.setPointSizeF(headingFont.pointSizeF() * 1.15);
+        } else if (headingFont.pixelSize() > 0) {
+            headingFont.setPixelSize(qRound(headingFont.pixelSize() * 1.15));
+        }
         sidebarLayout->addWidget(groupsLabel);
         m_navigation = new QListWidget(sidebar);
         m_navigation->setFrameShape(QFrame::NoFrame);
@@ -357,12 +363,12 @@ public:
 
         m_scroll = new QScrollArea(this);
         m_scroll->setWidgetResizable(true);
-        m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
         m_content = new QWidget;
         m_content->setBackgroundRole(QPalette::Base);
         m_content->setAutoFillBackground(true);
         m_sectionsLayout = new QVBoxLayout(m_content);
-        m_sectionsLayout->setSpacing(10);
+        m_sectionsLayout->setSpacing(12);
         m_scroll->setWidget(m_content);
         layout->addWidget(m_scroll, 1);
 
@@ -390,7 +396,10 @@ public:
         m_empty->setAlignment(Qt::AlignCenter);
         m_sectionsLayout->addWidget(m_empty);
         m_sectionsLayout->addStretch();
-        connect(m_filter, &QLineEdit::textChanged, this, [this] { updateSections(); });
+        connect(m_filter, &QLineEdit::textChanged, this, [this] {
+            updateSections();
+            m_scroll->verticalScrollBar()->setValue(0);
+        });
         const auto navigate = [this](QListWidgetItem *item) {
             for (const auto &section : std::as_const(m_sections)) {
                 if (section.navigation == item && !section.widget->isHidden()) {
@@ -435,9 +444,9 @@ private:
         sectionLayout->addWidget(heading);
         sectionLayout->setSpacing(4);
         section.grid = new QGridLayout;
-        section.grid->setContentsMargins(0, 0, 0, 0);
+        section.grid->setContentsMargins(12, 0, 12, 0);
         section.grid->setHorizontalSpacing(8);
-        section.grid->setVerticalSpacing(4);
+        section.grid->setVerticalSpacing(8);
         sectionLayout->addLayout(section.grid);
         m_sectionsLayout->addWidget(section.widget);
 
@@ -472,7 +481,7 @@ private:
     void updateSections()
     {
         const QStringList terms = m_filter->text().simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
-        const int available = qMax(1, m_scroll->viewport()->width() - m_sectionsLayout->contentsMargins().left() - m_sectionsLayout->contentsMargins().right());
+        const int available = qMax(1, m_scroll->viewport()->width() - m_sectionsLayout->contentsMargins().left() - m_sectionsLayout->contentsMargins().right() - 24);
         int visibleSections = 0;
         int cellWidth = 190;
         for (const auto &section : std::as_const(m_sections)) {
