@@ -1,0 +1,16 @@
+cmake_minimum_required(VERSION 3.22)
+project(kde-control-center VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+find_package(ECM 6.0 REQUIRED NO_MODULE)
+set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
+include(KDEInstallDirs6)
+include(KDECMakeSettings)
+find_package(Qt6 6.6 REQUIRED COMPONENTS Widgets)
+find_package(KF6 6.0 REQUIRED COMPONENTS Config CoreAddons)
+
+add_executable(kde-control-center src/main.cpp)
+target_link_libraries(kde-control-center PRIVATE Qt6::Widgets KF6::ConfigCore KF6::CoreAddons)
+install(TARGETS kde-control-center RUNTIME DESTINATION ${KDE_INSTALL_BINDIR})
+install(FILES org.local.kdecontrolcenter.desktop DESTINATION ${KDE_INSTALL_APPDIR})
