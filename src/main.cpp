@@ -5,6 +5,8 @@
  * KCM discovery adapted from plasma-gnome2-menubar (GPL-2.0-or-later).
  */
 
+#include "sidebarlist.h"
+
 #include <KAuthorized>
 #include <KConfigGroup>
 #include <KDesktopFile>
@@ -354,12 +356,9 @@ public:
             headingFont.setPixelSize(qRound(headingFont.pixelSize() * 1.15));
         }
         sidebarLayout->addWidget(groupsLabel);
-        m_navigation = new QListWidget(sidebar);
+        m_navigation = new SidebarList(sidebar);
         m_navigation->setFrameShape(QFrame::NoFrame);
         m_navigation->setSelectionMode(QAbstractItemView::NoSelection);
-        QPalette navigationPalette = m_navigation->palette();
-        navigationPalette.setColor(QPalette::Base, navigationPalette.color(QPalette::Window));
-        m_navigation->setPalette(navigationPalette);
         m_navigation->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         sidebarLayout->addWidget(m_navigation);
         m_navigation->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
@@ -367,10 +366,9 @@ public:
         tasksLabel->setFont(sidebarHeadingFont);
         tasksLabel->setForegroundRole(QPalette::Link);
         sidebarLayout->addWidget(tasksLabel);
-        m_tasks = new QListWidget(sidebar);
+        m_tasks = new SidebarList(sidebar);
         m_tasks->setFrameShape(QFrame::NoFrame);
         m_tasks->setSelectionMode(QAbstractItemView::NoSelection);
-        m_tasks->setPalette(navigationPalette);
         m_tasks->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         m_tasks->setWordWrap(true);
         m_tasks->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);

@@ -21,6 +21,7 @@ Requires a C++20 compiler, CMake, Ninja, ECM, Qt 6 Widgets, KF6 Config and KF6 C
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build build
+ctest --test-dir build --output-on-failure
 ./build/bin/kde-control-center
 ```
 
@@ -29,6 +30,15 @@ After testing, install the executable and desktop launcher:
 ```sh
 sudo cmake --install build
 ```
+
+## Live colour schemes
+
+The Groups and Common Tasks lists share a native sidebar widget which updates
+only the Base role from the parent Window brush on palette/style changes.
+All other roles remain inherited. The offscreen regression test exercises
+repeated palette changes on the same widgets, their viewports and all three
+colour groups, including parent-local palette changes. Live Plasma switching
+should be verified before installing.
 
 ## Status
 
